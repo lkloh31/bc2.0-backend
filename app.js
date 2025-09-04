@@ -1,13 +1,18 @@
-import morgan from "morgan";
 import express from "express";
-const app = express();
+import morgan from "morgan";
 import cors from "cors";
+import dotenv from "dotenv";
 
+// Load environment variables
+dotenv.config();
+
+// Import middleware
 import getUserFromToken from "#middleware/getUserFromToken";
 
+// Import routers
 import usersRouter from "#api/users";
 import newsRouter from "#api/news";
-import weatherRouter from "./api/weather.js";
+import weatherRouter from "#api/weather";
 import exchangeRouter from "#api/exchange";
 import cryptoRouter from "#api/crypto";
 import stocksRouter from "#api/stocks";
@@ -16,20 +21,28 @@ import gamesRouter from "#api/games";
 import journalRouter from "#api/journal";
 import moodRouter from "#api/mood";
 
+const app = express();
+
+// CORS configuration
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
     allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
   })
 );
 
-// middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(morgan("dev"));
+// Body parsing middleware
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
+// Logging middleware
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+
+// Authentication middleware
 app.use(getUserFromToken);
 
+// API routes
 app.use("/users", usersRouter);
 app.use("/daily/news", newsRouter);
 app.use("/daily/weather", weatherRouter);
@@ -41,28 +54,87 @@ app.use("/games", gamesRouter);
 app.use("/journal", journalRouter);
 app.use("/mood", moodRouter);
 
+// Health check endpoint
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "OK",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
+
+// Root endpoint
+app.get("/", (req, res) => {
+  res.status(200).json({
+    message: "BrainCloud API Server",
+    version: "1.0.0",
+    endpoints: {
+      health: "/health",
+      users: "/users",
+      daily: {
+        news: "/daily/news",
+        weather: "/daily/weather",
+        exchange: "/daily/exchange",
+        crypto: "/daily/crypto",
+        stocks: "/daily/stocks",
+      },
+      map: "/map",
+      games: "/games",
+      journal: "/journal",
+      mood: "/mood",
+    },
+  });
+});
+
+// Database error handling middleware
 app.use((err, req, res, next) => {
-  // A switch statement can be used instead of if statements
-  // when multiple cases are handled the same way.
+  console.error("Database Error:", err);
+
   switch (err.code) {
-    // Invalid type
-    case "22P02":
-      // CHANGE THIS to send JSON
-      return res.status(400).json({ message: err.message });
-    // Unique constraint violation
-    case "23505":
-    // Foreign key violation
-    case "23503":
-      // CHANGE THIS to send JSON
-      return res.status(400).json({ message: err.detail });
+    case "22P02": // Invalid input syntax
+      return res.status(400).json({
+        error: "Invalid data format",
+        message: "Please check your input data",
+      });
+    case "23505": // Unique constraint violation
+      return res.status(409).json({
+        error: "Duplicate entry",
+        message: "This record already exists",
+      });
+    case "23503": // Foreign key violation
+      return res.status(400).json({
+        error: "Invalid reference",
+        message: "Referenced record does not exist",
+      });
+    case "23502": // Not null violation
+      return res.status(400).json({
+        error: "Missing required field",
+        message: "All required fields must be provided",
+      });
     default:
       next(err);
   }
 });
 
+// Global error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).send("Sorry! Something went wrong.");
+  console.error("Unhandled Error:", err);
+
+  const isDevelopment = process.env.NODE_ENV !== "production";
+
+  res.status(err.status || 500).json({
+    error: "Internal Server Error",
+    message: isDevelopment ? err.message : "Something went wrong",
+    ...(isDevelopment && { stack: err.stack }),
+  });
+});
+
+// 404 handler for undefined routes
+app.use("*", (req, res) => {
+  res.status(404).json({
+    error: "Not Found",
+    message: `Route ${req.method} ${req.originalUrl} not found`,
+  });
 });
 
 export default app;

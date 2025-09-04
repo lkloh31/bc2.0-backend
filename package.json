@@ -1,6 +1,9 @@
 {
-  "name": "bc-backend",
+  "name": "braincloud-backend",
+  "version": "1.0.0",
+  "description": "BrainCloud backend API server",
   "type": "module",
+  "main": "server.js",
   "imports": {
     "#*": "./*.js"
   },
@@ -9,23 +12,22 @@
     "dev": "node --watch --env-file=.env server.js",
     "db:schema": "psql -d bc -f db/schema.sql",
     "db:seed": "node --env-file=.env db/seed.js",
-    "db:reset": "npm run db:schema && npm run db:seed"
+    "db:reset": "npm run db:schema && npm run db:seed",
+    "lint": "echo 'Add ESLint for backend linting'",
+    "test": "echo 'Add tests for backend'"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["api", "backend", "express", "postgresql"],
+  "author": "BrainCloud Team",
   "license": "ISC",
   "dependencies": {
     "axios": "^1.11.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.1",
-    "express": "^5.1.0",
-    "framer-motion": "^12.23.12",
+    "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "mapbox-gl": "^3.14.0",
     "morgan": "^1.10.1",
     "pg": "^8.16.3",
-    "react-infinite-scroll-component": "^6.1.0",
     "request-ip": "^3.3.0"
   },
   "engines": {
