@@ -20,6 +20,7 @@ import mapRouter from "#api/map";
 import gamesRouter from "#api/games";
 import journalRouter from "#api/journal";
 import moodRouter from "#api/mood";
+import aiRouter from "#api/ai";
 
 const app = express();
 
@@ -32,7 +33,37 @@ app.use(
   })
 );
 
-// Body parsing middleware
+// Custom body parser for /ai/chat with JSON fixing
+app.use('/ai/chat', express.raw({ type: 'application/json', limit: '10mb' }));
+
+// Global JSON parser with error handling
+app.use((req, res, next) => {
+  if (req.path === '/ai/chat' && req.method === 'POST' && req.body) {
+    try {
+      let rawBody = req.body.toString();
+      console.log("Raw JSON before fix:", rawBody);
+      
+      // Fix common JSON escaping issues
+      rawBody = rawBody.replace(/\\!/g, '!').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+      console.log("Fixed JSON:", rawBody);
+      
+      req.body = JSON.parse(rawBody);
+      console.log("Parsed body:", req.body);
+      next();
+    } catch (error) {
+      console.error("JSON parsing error:", error.message);
+      return res.status(400).json({ 
+        error: 'Invalid JSON format', 
+        details: error.message,
+        originalBody: req.body.toString().substring(0, 200) 
+      });
+    }
+  } else {
+    next();
+  }
+});
+
+// Standard body parsing middleware for other endpoints
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
@@ -53,6 +84,7 @@ app.use("/map", mapRouter);
 app.use("/games", gamesRouter);
 app.use("/journal", journalRouter);
 app.use("/mood", moodRouter);
+app.use("/ai", aiRouter);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -82,6 +114,7 @@ app.get("/", (req, res) => {
       games: "/games",
       journal: "/journal",
       mood: "/mood",
+      ai: "/ai",
     },
   });
 });

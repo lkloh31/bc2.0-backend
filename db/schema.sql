@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS ai_conversations CASCADE;
+DROP TABLE IF EXISTS ai_preferences CASCADE;
 DROP TABLE IF EXISTS game_scores CASCADE;
 DROP TABLE IF EXISTS journal_entries CASCADE;
 DROP TABLE IF EXISTS map CASCADE;
@@ -20,7 +22,7 @@ CREATE TABLE categories (
   id serial PRIMARY KEY,
   name TEXT NOT NULL,
   feature_type TEXT,
-  created_at TIME,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
   user_id INT REFERENCES users(id) ON DELETE CASCADE
 );
 
@@ -41,8 +43,8 @@ CREATE TABLE journal_entries (
   content TEXT,
   -- image,
   tags TEXT,
-  created_at TIME,
-  updated_at TIME,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
   category_id INT REFERENCES categories(id) ON DELETE CASCADE,
   user_id INT REFERENCES users(id) ON DELETE CASCADE
 );
@@ -79,4 +81,28 @@ CREATE TABLE mood_entries (
   mood_date DATE NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE (user_id, mood_date)
+);
+
+CREATE TABLE ai_conversations (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  conversation_id TEXT NOT NULL,
+  message_role TEXT NOT NULL CHECK (message_role IN ('user', 'assistant', 'system')),
+  message_content TEXT NOT NULL,
+  tokens_used INTEGER DEFAULT 0,
+  context_included BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_ai_conversations_user_conversation ON ai_conversations(user_id, conversation_id);
+CREATE INDEX idx_ai_conversations_user_created ON ai_conversations(user_id, created_at);
+
+CREATE TABLE ai_preferences (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  preference_key TEXT NOT NULL,
+  preference_value JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (user_id, preference_key)
 );
